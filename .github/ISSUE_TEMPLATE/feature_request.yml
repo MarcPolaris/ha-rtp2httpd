@@ -1,0 +1,32 @@
+name: ✨ Feature Request / 功能建议
+description: 新实体、新字段或文档改进 / New entities, fields, documentation
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / 想解决什么问题
+      description: |
+        现在缺什么？为什么需要？
+        What is missing and why is it needed?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal / 建议方案
+      description: |
+        期望的实体、字段或统计口径。若 rtp2httpd 状态接口能查到，请说明在哪个页面。
+        Expected entity, field or calculation. If the data exists in the rtp2httpd status page, say where.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context / 其他说明
+    validations:
+      required: false

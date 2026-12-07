@@ -1,0 +1,89 @@
+name: 🐛 Bug Report / 报告问题
+description: 传感器异常、实体不可用、频道名不对、配置失败 / Wrong values, unavailable entities, setup failures
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ 请勿贴出访问 token、鉴权参数（`fcc=` / `token=`）。截图与日志请先打码。
+        Never post your access token or auth parameters (`fcc=` / `token=`). Redact them in screenshots and logs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description / 问题描述
+      description: |
+        发生了什么？期望结果是什么？
+        What happened? What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: |
+        如何复现？请给出涉及的实体 ID。
+        How can this be reproduced? Include affected entity IDs.
+      placeholder: |
+        1. 打开「设置 → 设备与服务 → rtp2httpd」
+        2. 观察 XXX 实体
+        3. 看到 XXX 状态
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version / Home Assistant 版本
+      placeholder: "2026.11.0"
+    validations:
+      required: true
+
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version / 集成版本
+      description: HACS 页面显示的版本，或 `manifest.json` 里的 `version`。
+      placeholder: "1.6.0"
+    validations:
+      required: true
+
+  - type: input
+    id: server_version
+    attributes:
+      label: rtp2httpd version / rtp2httpd 服务端版本
+      description: 状态页显示的版本号。
+      placeholder: "3.17.2"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log / 相关日志
+      description: |
+        设置 → 系统 → 日志，筛选 `rtp2httpd`。先在集成卡片的 ⋮ 菜单里打开调试日志再复现会更好。
+        Settings → System → Logs, filter by `rtp2httpd`. Enable debug logging for the integration before reproducing.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: Already tried / 已尝试
+      options:
+        - label: 重载集成 / Reloaded the integration
+        - label: 重启 Home Assistant / Restarted Home Assistant
+        - label: 在 rtp2httpd 状态页核对过客户端与带宽 / Checked the rtp2httpd status page
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context / 其他说明
+      description: 截图、仪表盘卡片、异常时间点等。Screenshots, cards, timestamps, etc.
+    validations:
+      required: false

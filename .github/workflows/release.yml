@@ -1,5 +1,8 @@
-name: Auto Release
+name: Release
 
+# Only a version bump in manifest.json can trigger a release. The release is
+# created as a DRAFT by github-actions[bot]; a human reviews the notes, then
+# publishes. Publishing a draft keeps the bot as the author.
 on:
   push:
     branches:
@@ -11,49 +14,96 @@ on:
 permissions:
   contents: write
 
+env:
+  COMPONENT: rtp2httpd
+
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Read version from manifest
         id: version
         run: |
-          VERSION=$(python3 -c "import json;print(json.load(open('custom_components/rtp2httpd/manifest.json'))['version'])")
+          VERSION=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(
+              Path("custom_components/rtp2httpd/manifest.json").read_text(encoding="utf-8")
+          )
+          print(manifest["version"])
+          PY
+          )
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Fetch tags
-        run: git fetch --tags --force
-
-      - name: Skip if tag already exists
+      - name: Compare with latest tag
         id: check
         run: |
-          if git rev-parse "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Tag ${{ steps.version.outputs.tag }} already exists, skip."
+          NEW="${{ steps.version.outputs.version }}"
+          LATEST_TAG=$(git tag -l "v*" --sort=-v:refname | head -n 1)
+          if [ -z "$LATEST_TAG" ]; then
+            LATEST_TAG="v0.0.0"
+          fi
+          OLD="${LATEST_TAG#v}"
+
+          python3 -m pip install --quiet packaging
+          if python3 -c "
+          from packaging import version
+          import sys
+          sys.exit(0 if version.parse('$NEW') > version.parse('$OLD') else 1)
+          "; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "base_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+            echo "New version $NEW > latest tag $LATEST_TAG"
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nothing to do: manifest $NEW is not newer than $LATEST_TAG"
+          fi
+
+      # A leftover tag is not a reason to skip: creating a draft also creates
+      # the tag ref, so deleting a bad draft leaves it behind. What must not
+      # happen twice is the release itself, published or not.
+      - name: Check for an existing release
+        id: existing
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release ${{ steps.version.outputs.tag }} already exists"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build HACS release archive
-        if: steps.check.outputs.exists == 'false'
+        if: steps.check.outputs.should_release == 'true' && steps.existing.outputs.found == 'false'
         run: |
-          cd custom_components/rtp2httpd
-          zip -r "$GITHUB_WORKSPACE/rtp2httpd.zip" . -x "*.pyc" -x "*/__pycache__/*"
+          zip -r "rtp2httpd-${{ steps.version.outputs.tag }}.zip" \
+            "custom_components/$COMPONENT" \
+            -x "*.pyc" -x "*/__pycache__/*" -x "*.DS_Store"
+          unzip -l "rtp2httpd-${{ steps.version.outputs.tag }}.zip" | tail -5
 
-      - name: Create release
-        if: steps.check.outputs.exists == 'false'
+      - name: Draft release notes
+        if: steps.check.outputs.should_release == 'true' && steps.existing.outputs.found == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE_TAG: ${{ steps.check.outputs.base_tag }}
+        run: python3 .github/scripts/build_release_notes.py
+
+      - name: Create draft release
+        if: steps.check.outputs.should_release == 'true' && steps.existing.outputs.found == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
-          files: rtp2httpd.zip
-          generate_release_notes: true
-          make_latest: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          target_commitish: ${{ github.sha }}
+          draft: true
+          body_path: release_notes.md
+          files: rtp2httpd-${{ steps.version.outputs.tag }}.zip
