@@ -185,7 +185,7 @@ def parse_status(text: str) -> ServerStatus:
         total_clients=_as_int(data.get("totalClients"), 0) or 0,
         total_bytes=_as_int(data.get("totalBytesSent"), 0) or 0,
         total_bandwidth=_as_int(data.get("totalBandwidth"), 0) or 0,
-        workers=data.get("workers", []),
+        workers=data.get("workers") or [],
     )
     for item in data.get("clients", []):
         if not isinstance(item, dict):

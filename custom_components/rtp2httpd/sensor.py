@@ -14,7 +14,7 @@
 不再提供全局「当前播放频道」：多客户端时无法用一个值准确表达，
 各客户端的频道看「客户端 <IP> 频道」即可。
 
-注意：实体类必须继承 SensorEntity（此前豆包版本基类漏掉了它，
+注意：实体类必须继承 SensorEntity（历史版本曾漏继承，
 导致实体加入 sensor 平台后 state 恒为 None → HA 显示「未知」）。
 状态值统一在 _handle_coordinator_update 里计算并写入 _attr_native_value
 （HA 标准写法）。
@@ -25,7 +25,6 @@
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import logging
 from datetime import datetime, timezone
@@ -264,20 +263,6 @@ async def async_setup_entry(
             coordinator.entities[PLATFORM].extend(to_add)
 
     coordinator.async_add_listener(_refresh)
-
-    # ---- 自检：启动 40s 后输出状态机中各传感器的真实状态（一次性） ----
-    async def _selfcheck() -> None:
-        await asyncio.sleep(40)
-        for ent in coordinator.entities.get(PLATFORM, []):
-            st = hass.states.get(ent.entity_id)
-            _LOGGER.info(
-                "自检 %s | native_value=%s | 状态机=%s",
-                ent.entity_id,
-                ent._attr_native_value,  # noqa: SLF001
-                st.state if st else "MISSING",
-            )
-
-    hass.async_create_task(_selfcheck())
 
 
 class _Rtp2httpdStatusEntity(CoordinatorEntity[StatusCoordinator], SensorEntity):
