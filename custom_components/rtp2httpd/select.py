@@ -75,8 +75,7 @@ class Rtp2httpdLogLevelSelect(
             return
         ok = await set_log_level(
             self.hass,
-            self.coordinator.host,
-            self.coordinator.port,
+            self.coordinator.api_base,
             self.coordinator.token,
             level,
         )

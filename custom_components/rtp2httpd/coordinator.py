@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import (
 
 from .const import DOMAIN
 from .m3u import Channel, build_channel_index, parse_playlist
-from .status import ServerStatus, fetch_status
+from .status import ServerStatus, fetch_status, status_api_base
 
 _LOGGER = logging.getLogger(__name__)
 _FETCH_TIMEOUT = aiohttp.ClientTimeout(total=15)
@@ -108,8 +108,7 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
     def __init__(
         self,
         hass: HomeAssistant,
-        host: str,
-        port: int,
+        status_url: str,
         status_interval: int,
         token: str | None = None,
     ) -> None:
@@ -119,8 +118,8 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
             name=f"{DOMAIN}_status",
             update_interval=timedelta(seconds=status_interval),
         )
-        self.host = host
-        self.port = port
+        self.status_url = status_url
+        self.api_base = status_api_base(status_url)
         self.token = token
         self.data: ServerStatus = ServerStatus()
         self.last_error: str | None = None
@@ -128,7 +127,7 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
         self.entities: dict[str, list] = {}
 
     async def _async_update_data(self) -> ServerStatus:
-        status = await fetch_status(self.hass, self.host, self.port, self.token)
+        status = await fetch_status(self.hass, self.status_url, self.token)
         if not status.online:
             # 抛 UpdateFailed：保留上次成功数据，实体进入"不可用"而不是"未知"，
             # 同时错误信息会出现在 HA 日志里，便于排查
