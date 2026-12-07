@@ -1,5 +1,3 @@
-**简体中文** | [English](README.md)
-
 <div align="center">
 
 # rtp2httpd
@@ -16,6 +14,8 @@
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=ha-rtp2httpd&category=integration)
 
+
+**简体中文** | [English](README.md)
 </div>
 
 ---
