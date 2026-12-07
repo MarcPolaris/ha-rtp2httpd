@@ -82,6 +82,14 @@ jobs:
             echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Build HACS release archive
+        if: steps.check.outputs.should_release == 'true' && steps.existing.outputs.found == 'false'
+        run: |
+          zip -r "rtp2httpd-${{ steps.version.outputs.tag }}.zip" \
+            "custom_components/$COMPONENT" \
+            -x "*.pyc" -x "*/__pycache__/*" -x "*.DS_Store"
+          unzip -l "rtp2httpd-${{ steps.version.outputs.tag }}.zip" | tail -5
+
       - name: Draft release notes
         if: steps.check.outputs.should_release == 'true' && steps.existing.outputs.found == 'false'
         env:
@@ -98,3 +106,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           draft: true
           body_path: release_notes.md
+          files: rtp2httpd-${{ steps.version.outputs.tag }}.zip
