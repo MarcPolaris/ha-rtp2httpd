@@ -345,6 +345,11 @@ class Rtp2httpdServiceSensor(_Rtp2httpdStatusEntity):
         return "运行中" if self.coordinator.last_update_success else "离线"
 
     @property
+    def available(self) -> bool:
+        # 服务掉线时仍显示「离线」，而不是消失/变「不可用」
+        return True
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data: ServerStatus = self.coordinator.data
         attrs: dict[str, Any] = {
