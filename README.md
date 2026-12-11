@@ -42,7 +42,7 @@ The status and control APIs were verified against the rtp2httpd source (`src/sta
 | Type | Entity | Description |
 |---|---|---|
 | sensor | `Service status` | Running/offline (**always available**); attributes include version, log level, start time, worker details, last error |
-| sensor | `Uptime` | Service uptime in `12h 24m 56s` format; seconds kept as an attribute |
+| sensor | `Uptime` | Service uptime shown as `X天 X小时` (coarse-grained, no per-second churn); exact seconds kept as attributes |
 | sensor | `Max clients` | Configured client limit |
 | sensor | `Workers` | Worker count (attributes list each worker's PID, connections and bandwidth) |
 | sensor | `Online clients` | Number of active streaming sessions |

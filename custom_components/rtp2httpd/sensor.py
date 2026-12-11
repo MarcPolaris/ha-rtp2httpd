@@ -110,16 +110,24 @@ def _fmt_uptime(uptime_ms: int | None) -> str | None:
 
 
 def _fmt_uptime_short(uptime_ms: int | None) -> str | None:
-    """运行时长的短格式：12h 24m 56s（小时累计，不拆天）。"""
+    """运行时长的粗粒度格式：X天 X小时（不足 1 天只显示小时，不足 1 小时显示分钟）。
+
+    故意不带分/秒——秒级跳动会让依赖此实体的自动化与仪表盘频繁触发刷新。
+    """
     if uptime_ms is None:
         return None
     try:
         seconds = int(uptime_ms) // 1000
     except (TypeError, ValueError):
         return None
-    hours, rem = divmod(seconds, 3600)
-    minutes, secs = divmod(rem, 60)
-    return f"{hours}h {minutes}m {secs}s"
+    days, rem = divmod(seconds, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes = rem // 60
+    if days:
+        return f"{days}天 {hours}小时"
+    if hours:
+        return f"{hours}小时"
+    return f"{minutes}分钟"
 
 
 def _fmt_started(server_start_time: int | None) -> str | None:
@@ -147,7 +155,7 @@ def _fmt_bytes(value: int | None) -> str:
 
 
 def _fmt_duration(duration_ms: int | None) -> str | None:
-    """毫秒 -> 12h 24m 56s（与运行时长同格式）。"""
+    """毫秒 -> X天 HH:MM:SS（精确格式，供属性用）。"""
     if not duration_ms:
         return "0s"
     try:
@@ -368,7 +376,7 @@ class Rtp2httpdServiceSensor(_Rtp2httpdStatusEntity):
 
 
 class Rtp2httpdUptimeSensor(_Rtp2httpdStatusEntity):
-    """服务运行时长（显示格式：12h 24m 56s）。"""
+    """服务运行时长（显示格式：X天 X小时）。"""
 
     _attr_icon = "mdi:timer-outline"
 
