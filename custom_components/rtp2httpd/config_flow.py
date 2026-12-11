@@ -91,9 +91,6 @@ class Rtp2httpdConfigFlow(ConfigFlow, domain=DOMAIN):
             host = user_input[CONF_HOST]
             port = user_input.get(CONF_PORT, DEFAULT_PORT)
             token = user_input.get(CONF_TOKEN) or None
-            # 同一台 rtp2httpd 只允许添加一次，避免两套协调器重复轮询
-            await self.async_set_unique_id(f"{host}:{port}")
-            self._abort_if_unique_id_configured()
             playlist_url = default_playlist_url(host, port, token)
             try:
                 channels = await fetch_channels(self.hass, playlist_url, token)

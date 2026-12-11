@@ -130,7 +130,8 @@ class Rtp2httpdReloadButton(_Rtp2httpdButton):
     async def async_press(self) -> None:
         ok = await reload_config(
             self.hass,
-            self.coordinator.api_base,
+            self.coordinator.host,
+            self.coordinator.port,
             self.coordinator.token,
         )
         if ok:
@@ -153,7 +154,8 @@ class Rtp2httpdRestartButton(_Rtp2httpdButton):
     async def async_press(self) -> None:
         ok = await restart_workers(
             self.hass,
-            self.coordinator.api_base,
+            self.coordinator.host,
+            self.coordinator.port,
             self.coordinator.token,
         )
         if ok:
@@ -176,7 +178,8 @@ class Rtp2httpdClearLogsButton(_Rtp2httpdButton):
     async def async_press(self) -> None:
         ok = await clear_logs(
             self.hass,
-            self.coordinator.api_base,
+            self.coordinator.host,
+            self.coordinator.port,
             self.coordinator.token,
         )
         if ok:
@@ -209,7 +212,8 @@ class Rtp2httpdClientDisconnectButton(_Rtp2httpdButton):
             ok = (
                 await disconnect_client(
                     self.hass,
-                    self.coordinator.api_base,
+                    self.coordinator.host,
+                    self.coordinator.port,
                     self.coordinator.token,
                     cli.client_id,
                 )

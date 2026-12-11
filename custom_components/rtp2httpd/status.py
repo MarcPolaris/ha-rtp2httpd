@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
 
@@ -31,6 +30,7 @@ from .const import (
     API_RELOAD_CONFIG,
     API_RESTART_WORKERS,
     LOG_LEVEL_NAME,
+    STATUS_SSE_PATH,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -185,7 +185,7 @@ def parse_status(text: str) -> ServerStatus:
         total_clients=_as_int(data.get("totalClients"), 0) or 0,
         total_bytes=_as_int(data.get("totalBytesSent"), 0) or 0,
         total_bandwidth=_as_int(data.get("totalBandwidth"), 0) or 0,
-        workers=data.get("workers") or [],
+        workers=data.get("workers", []),
     )
     for item in data.get("clients", []):
         if not isinstance(item, dict):
@@ -217,18 +217,8 @@ def log_level_display(level: int | None) -> str | None:
     return f"{name}({level})" if name else f"未知({level})"
 
 
-def status_api_base(status_url: str) -> str:
-    """从状态 SSE 地址推导控制 API 基址。
-
-    状态地址形如 http://host:port/<status-page-path>/sse，
-    控制 API 在 http://host:port/<status-page-path>/api/...，
-    两者只差最后一段（sse vs api），所以去掉 sse 段即为 API 基址。
-    """
-    parsed = urlsplit(status_url)
-    path = parsed.path.rstrip("/")
-    if path.lower().endswith("/sse"):
-        path = path[:-4]
-    return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+def base_url(host: str, port: int) -> str:
+    return f"http://{host}:{port}"
 
 
 def with_token(url: str, token: str | None) -> str:
@@ -239,17 +229,15 @@ def with_token(url: str, token: str | None) -> str:
 
 
 async def fetch_status(
-    hass: HomeAssistant, status_url: str, token: str | None = None
+    hass: HomeAssistant, host: str, port: int, token: str | None = None
 ) -> ServerStatus:
     """拉取服务状态；失败时返回 online=False + error 的 ServerStatus。
 
-    status_url 是选项里配置的状态地址（默认 http://host:port/status/sse）。
     /status/sse 是 SSE 长连接（持续推送心跳、不关闭），不能用 resp.text()
     读完整响应体——那会每次挂到超时。用官方快照参数 snapshot=1 请求快照；
     个别版本忽略该参数仍持续推流，因此读满第一帧（首个空行）即断开。
     """
-    sep = "&" if "?" in status_url else "?"
-    url = with_token(f"{status_url}{sep}snapshot=1", token)
+    url = with_token(f"{base_url(host, port)}/{STATUS_SSE_PATH}?snapshot=1", token)
     try:
         session = aiohttp_client.async_get_clientsession(hass)
         async with session.get(
@@ -279,14 +267,15 @@ async def fetch_status(
 
 async def post_api(
     hass: HomeAssistant,
-    api_base: str,
+    host: str,
+    port: int,
     api_path: str,
     token: str | None = None,
     data: dict[str, str] | None = None,
     method: str = "POST",
 ) -> bool:
     """调用 rtp2httpd 控制 API；成功返回 True。"""
-    url = with_token(f"{api_base}/{api_path}", token)
+    url = with_token(f"{base_url(host, port)}/{api_path}", token)
     try:
         session = aiohttp_client.async_get_clientsession(hass)
         kwargs: dict = {"timeout": _TIMEOUT}
@@ -311,37 +300,38 @@ async def post_api(
 
 
 async def reload_config(
-    hass: HomeAssistant, api_base: str, token: str | None
+    hass: HomeAssistant, host: str, port: int, token: str | None
 ) -> bool:
-    return await post_api(hass, api_base, API_RELOAD_CONFIG, token)
+    return await post_api(hass, host, port, API_RELOAD_CONFIG, token)
 
 
 async def restart_workers(
-    hass: HomeAssistant, api_base: str, token: str | None
+    hass: HomeAssistant, host: str, port: int, token: str | None
 ) -> bool:
-    return await post_api(hass, api_base, API_RESTART_WORKERS, token)
+    return await post_api(hass, host, port, API_RESTART_WORKERS, token)
 
 
 async def clear_logs(
-    hass: HomeAssistant, api_base: str, token: str | None
+    hass: HomeAssistant, host: str, port: int, token: str | None
 ) -> bool:
-    return await post_api(hass, api_base, API_CLEAR_LOGS, token)
+    return await post_api(hass, host, port, API_CLEAR_LOGS, token)
 
 
 async def disconnect_client(
     hass: HomeAssistant,
-    api_base: str,
+    host: str,
+    port: int,
     token: str | None,
     client_id: str,
 ) -> bool:
     return await post_api(
-        hass, api_base, API_DISCONNECT, token, data={"client_id": client_id}
+        hass, host, port, API_DISCONNECT, token, data={"client_id": client_id}
     )
 
 
 async def set_log_level(
-    hass: HomeAssistant, api_base: str, token: str | None, level: int
+    hass: HomeAssistant, host: str, port: int, token: str | None, level: int
 ) -> bool:
     return await post_api(
-        hass, api_base, API_LOG_LEVEL, token, data={"level": str(level)}, method="PUT"
+        hass, host, port, API_LOG_LEVEL, token, data={"level": str(level)}, method="PUT"
     )

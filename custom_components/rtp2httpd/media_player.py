@@ -20,8 +20,7 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -123,12 +122,6 @@ class Rtp2httpdMediaPlayer(CoordinatorEntity[Rtp2httpdCoordinator], MediaPlayerE
         self._attr_unique_id = _uid(entry.entry_id, channel.key)
         self._attr_name = channel.name
         self._attr_media_title = channel.name
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.data.get("name", DOMAIN),
-            manufacturer="rtp2httpd",
-            model="IPTV 转发服务器",
-        )
         self._attr_supported_features = (
             MediaPlayerEntityFeature.PLAY_MEDIA
             | MediaPlayerEntityFeature.TURN_ON
@@ -150,14 +143,13 @@ class Rtp2httpdMediaPlayer(CoordinatorEntity[Rtp2httpdCoordinator], MediaPlayerE
             ATTR_CATCHUP: self._channel.catchup,
         }
 
-    @callback
-    def _handle_coordinator_update(self) -> None:
+    async def _handle_coordinator_update(self) -> None:
         new = self.coordinator.get_channel(self._channel.key)
         if new is not None:
             self._channel = new
             self._attr_name = new.name
             self._attr_media_title = new.name
-        super()._handle_coordinator_update()
+        await super()._handle_coordinator_update()
 
     async def async_turn_on(self) -> None:
         await self.async_play_media("video/mp2t", self._channel.url)
