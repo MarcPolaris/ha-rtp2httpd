@@ -9,10 +9,10 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/github/v/release/MarcPolaris/ha-rtp2httpd)](https://github.com/MarcPolaris/ha-rtp2httpd/releases)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/rtp2httpd)](https://github.com/MarcPolaris/rtp2httpd/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=ha-rtp2httpd&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=rtp2httpd&category=integration)
 
 
 **简体中文** | [English](README.md)
@@ -70,7 +70,7 @@
 **方式 A：HACS（推荐）**
 
 1. HACS → 右上角 ⋮ → **自定义存储库** → 添加
-   `https://github.com/MarcPolaris/ha-rtp2httpd`，类别选 **Integration**
+   `https://github.com/MarcPolaris/rtp2httpd`，类别选 **Integration**
 2. 搜索 `rtp2httpd` 安装并重启 HA
 
 **方式 B：手动**

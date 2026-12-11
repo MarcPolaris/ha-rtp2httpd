@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: 使用说明与常见问题 / Documentation & FAQ
-    url: https://github.com/MarcPolaris/ha-rtp2httpd
+    url: https://github.com/MarcPolaris/rtp2httpd
     about: 安装、配置、实体说明与频道名称来源请先读 README / Read the README before opening an issue
