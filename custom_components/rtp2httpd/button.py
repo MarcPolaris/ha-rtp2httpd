@@ -119,7 +119,7 @@ class Rtp2httpdReloadButton(_Rtp2httpdButton):
     """热重载配置（SIGHUP）。"""
 
     _attr_icon = "mdi:reload"
-    _attr_name = "重载配置"
+    _attr_translation_key = "reload"
 
     def __init__(
         self, coordinator: StatusCoordinator, entry: ConfigEntry
@@ -143,7 +143,7 @@ class Rtp2httpdRestartButton(_Rtp2httpdButton):
     """重启工作进程（SIGUSR1）。"""
 
     _attr_icon = "mdi:restart"
-    _attr_name = "重启工作进程"
+    _attr_translation_key = "restart_workers"
 
     def __init__(
         self, coordinator: StatusCoordinator, entry: ConfigEntry
@@ -167,7 +167,7 @@ class Rtp2httpdClearLogsButton(_Rtp2httpdButton):
     """清空日志。"""
 
     _attr_icon = "mdi:broom"
-    _attr_name = "清空日志"
+    _attr_translation_key = "clear_logs"
 
     def __init__(
         self, coordinator: StatusCoordinator, entry: ConfigEntry
@@ -200,7 +200,8 @@ class Rtp2httpdClientDisconnectButton(_Rtp2httpdButton):
         super().__init__(coordinator, entry)
         self._client_key = ip
         self._attr_unique_id = _client_uid(entry.entry_id, ip)
-        self._attr_name = f"断开 {ip}"
+        self._attr_translation_key = "disconnect_client"
+        self._attr_translation_placeholders = {"ip": ip}
 
     async def async_press(self) -> None:
         clients = self.coordinator.get_clients_by_ip(self._client_key)

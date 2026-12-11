@@ -42,7 +42,7 @@ class Rtp2httpdOnlineBinarySensor(
     _attr_should_poll = False
     _attr_has_entity_name = True
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_name = "服务在线"
+    _attr_translation_key = "online"
 
     def __init__(
         self, coordinator: StatusCoordinator, entry: ConfigEntry

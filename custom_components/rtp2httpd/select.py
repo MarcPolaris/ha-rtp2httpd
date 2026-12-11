@@ -39,7 +39,7 @@ class Rtp2httpdLogLevelSelect(
     _attr_should_poll = False
     _attr_has_entity_name = True
     _attr_icon = "mdi:form-dropdown"
-    _attr_name = "日志级别"
+    _attr_translation_key = "log_level"
     _attr_options = list(LOG_LEVELS)
 
     def __init__(

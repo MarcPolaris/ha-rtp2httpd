@@ -18,6 +18,13 @@
         "data": {
           "channels": "频道"
         }
+      },
+      "reauth_confirm": {
+        "title": "重新认证 rtp2httpd",
+        "description": "rtp2httpd 返回未授权（401/403），通常是 r2h-token 变更。请填入新 token；地址 {host}:{port} 保持不变。",
+        "data": {
+          "token": "r2h-token"
+        }
       }
     },
     "error": {
@@ -26,7 +33,9 @@
       "no_channels": "未发现频道，请确认 rtp2httpd 已配置 M3U"
     },
     "abort": {
-      "already_configured": "该 rtp2httpd 实例已配置"
+      "already_configured": "该 rtp2httpd 实例已配置",
+      "reauth_successful": "重新认证成功",
+      "reauth_failed": "重新认证失败：找不到原集成配置"
     }
   },
   "options": {
@@ -57,6 +66,61 @@
     "error": {
       "cannot_connect": "无法连接 rtp2httpd，请检查播放列表 URL",
       "invalid_token": "r2h-token 无效或未授权（HTTP 401/403）"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "service": {
+        "name": "服务状态"
+      },
+      "uptime": {
+        "name": "运行时长"
+      },
+      "max_clients": {
+        "name": "最大客户端数"
+      },
+      "workers": {
+        "name": "工作进程数"
+      },
+      "clients": {
+        "name": "在线客户端数"
+      },
+      "bandwidth": {
+        "name": "当前总带宽"
+      },
+      "bytes": {
+        "name": "累计流量"
+      },
+      "client_ip": {
+        "name": "客户端 {ip}"
+      },
+      "client_channel": {
+        "name": "客户端 {ip} 频道"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "服务在线"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "重载配置"
+      },
+      "restart_workers": {
+        "name": "重启工作进程"
+      },
+      "clear_logs": {
+        "name": "清空日志"
+      },
+      "disconnect_client": {
+        "name": "断开 {ip}"
+      }
+    },
+    "select": {
+      "log_level": {
+        "name": "日志级别"
+      }
     }
   }
 }

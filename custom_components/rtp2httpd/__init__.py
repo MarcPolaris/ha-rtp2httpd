@@ -66,7 +66,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # 状态协调器（始终创建；首轮失败不阻塞，实体按周期自动重试）
     status_coordinator = StatusCoordinator(
-        hass, host, port, status_interval, token
+        hass, host, port, status_interval, token, entry
     )
     try:
         await status_coordinator.async_config_entry_first_refresh()
@@ -83,7 +83,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL
         )
         channel_coordinator = Rtp2httpdCoordinator(
-            hass, playlist_url, refresh_interval, token
+            hass, playlist_url, refresh_interval, token, entry
         )
         await channel_coordinator.async_refresh()
 

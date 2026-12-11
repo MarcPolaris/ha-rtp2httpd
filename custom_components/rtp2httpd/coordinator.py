@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import aiohttp
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers.update_coordinator import (
@@ -47,6 +48,7 @@ class Rtp2httpdCoordinator(DataUpdateCoordinator[list[Channel]]):
         playlist_url: str,
         refresh_interval: int | None,
         token: str | None = None,
+        entry: ConfigEntry | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -58,6 +60,8 @@ class Rtp2httpdCoordinator(DataUpdateCoordinator[list[Channel]]):
         )
         self.playlist_url = playlist_url
         self.token = token
+        self.entry = entry
+        self._reauth_started = False
         self.data: list[Channel] = []
         self._index: dict[str, Channel] = {}
         # 平台名 -> 已跟踪 key / 已创建实体（刷新时增量增删）
@@ -70,6 +74,7 @@ class Rtp2httpdCoordinator(DataUpdateCoordinator[list[Channel]]):
                 self.hass, self.playlist_url, self.token
             )
         except PermissionError as err:
+            self._start_reauth()
             raise UpdateFailed(f"鉴权失败: {err}") from err
         except ConnectionError as err:
             raise UpdateFailed(f"无法访问 rtp2httpd: {err}") from err
@@ -77,9 +82,17 @@ class Rtp2httpdCoordinator(DataUpdateCoordinator[list[Channel]]):
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"获取频道列表失败: {err}") from err
+        self._reauth_started = False
         # 顺带刷新「流地址 -> 频道」索引（用于把播放中的组播地址解析成频道名）
         self._index = build_channel_index(channels)
         return channels
+
+    def _start_reauth(self) -> None:
+        """token 失效时拉起重新认证流程（每次失效只拉起一次，避免刷屏）。"""
+        if self.entry is None or self._reauth_started:
+            return
+        self._reauth_started = True
+        self.entry.async_start_reauth(self.hass)
 
     @property
     def index(self) -> dict[str, Channel]:
@@ -112,6 +125,7 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
         port: int,
         status_interval: int,
         token: str | None = None,
+        entry: ConfigEntry | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -122,6 +136,8 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
         self.host = host
         self.port = port
         self.token = token
+        self.entry = entry
+        self._reauth_started = False
         self.data: ServerStatus = ServerStatus()
         self.last_error: str | None = None
         self.tracked: dict[str, set[str]] = {}
@@ -133,6 +149,9 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
             # 抛 UpdateFailed：保留上次成功数据，实体进入"不可用"而不是"未知"，
             # 同时错误信息会出现在 HA 日志里，便于排查
             self.last_error = status.error or "未知错误"
+            if status.auth_failed:
+                # token 失效（401/403）：拉起重新认证流程，而不是无脑轮询到天荒地老
+                self._start_reauth()
             _LOGGER.warning(
                 "rtp2httpd 状态轮询失败: %s（将每 %ss 重试，期间保留最后已知数据）",
                 self.last_error,
@@ -140,6 +159,7 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
             )
             raise UpdateFailed(f"rtp2httpd 状态轮询失败: {self.last_error}")
         self.last_error = None
+        self._reauth_started = False
         _LOGGER.debug(
             "状态轮询成功: version=%s clients=%s bandwidth=%s",
             status.version,
@@ -147,6 +167,13 @@ class StatusCoordinator(DataUpdateCoordinator[ServerStatus]):
             status.total_bandwidth,
         )
         return status
+
+    def _start_reauth(self) -> None:
+        """token 失效时拉起重新认证流程（每次失效只拉起一次，避免刷屏）。"""
+        if self.entry is None or self._reauth_started:
+            return
+        self._reauth_started = True
+        self.entry.async_start_reauth(self.hass)
 
     def get_client(self, key: str) -> object | None:
         for cli in self.data.clients:

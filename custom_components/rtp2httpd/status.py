@@ -72,6 +72,42 @@ _STATE_NAMES: dict[int, str] = {
     31: "已断开",
 }
 
+# 英文界面用同一套状态码的英文名（顺序与 _STATE_NAMES 一一对应）
+_STATE_NAMES_EN: dict[int, str] = {
+    0: "Connecting",
+    1: "FCC init",
+    2: "FCC request",
+    3: "FCC unicast standby",
+    4: "FCC unicast playing",
+    5: "FCC multicast request",
+    6: "FCC multicast playing",
+    7: "RTSP init",
+    8: "RTSP connecting",
+    9: "RTSP connected",
+    10: "RTSP sending OPTIONS",
+    11: "RTSP waiting OPTIONS",
+    12: "RTSP sending DESCRIBE",
+    13: "RTSP waiting DESCRIBE",
+    14: "RTSP described",
+    15: "RTSP sending SETUP",
+    16: "RTSP waiting SETUP",
+    17: "RTSP setup done",
+    18: "RTSP sending PLAY",
+    19: "RTSP waiting PLAY",
+    20: "RTSP playing",
+    21: "RTSP reconnecting",
+    22: "RTSP sending TEARDOWN",
+    23: "RTSP waiting TEARDOWN",
+    24: "RTSP torn down",
+    25: "RTSP paused",
+    26: "HTTP connecting",
+    27: "HTTP sending request",
+    28: "HTTP waiting response",
+    29: "Streaming",
+    30: "Error",
+    31: "Disconnected",
+}
+
 
 @dataclass
 class ClientStatus:
@@ -92,7 +128,13 @@ class ClientStatus:
 
     @property
     def state_name(self) -> str:
-        return _STATE_NAMES.get(self.state, f"未知({self.state})")
+        """状态名的中文默认写法（英文界面用 state_name_for(lang)）。"""
+        return self.state_name_for("zh")
+
+    def state_name_for(self, lang: str | None = "zh") -> str:
+        """按界面语言返回状态名；非中文语言用英文名，保证 YAML/自动化可读。"""
+        table = _STATE_NAMES_EN if not (lang or "zh").lower().startswith("zh") else _STATE_NAMES
+        return table.get(self.state, f"未知({self.state})")
 
     @property
     def key(self) -> str:
@@ -125,6 +167,7 @@ class ServerStatus:
 
     online: bool = False
     error: str | None = None
+    auth_failed: bool = False  # HTTP 401/403：token 失效，需要重新认证
     version: str | None = None
     server_start_time: int | None = None
     uptime_ms: int | None = None
@@ -244,7 +287,11 @@ async def fetch_status(
             url, timeout=_TIMEOUT, headers={"Accept": "text/event-stream"}
         ) as resp:
             if resp.status in (401, 403):
-                return ServerStatus(online=False, error="r2h-token 无效或未授权")
+                return ServerStatus(
+                    online=False,
+                    error="r2h-token 无效或未授权",
+                    auth_failed=True,
+                )
             if resp.status != 200:
                 return ServerStatus(online=False, error=f"HTTP {resp.status}")
             lines: list[bytes] = []

@@ -70,6 +70,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import StatusCoordinator
+from .i18n import lang_of, t
 from .m3u import Channel, lookup_channel, stream_key
 from .registry_utils import purge_client_entities
 from .status import ClientStatus, ServerStatus, log_level_display
@@ -332,10 +333,14 @@ class Rtp2httpdServiceSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "service")
-        self._attr_name = "服务状态"
+        self._attr_translation_key = "service"
 
     def _compute_native_value(self) -> str:
-        return "运行中" if self.coordinator.last_update_success else "离线"
+        return (
+            t(self.coordinator.hass, "运行中", "Running")
+            if self.coordinator.last_update_success
+            else t(self.coordinator.hass, "离线", "Offline")
+        )
 
     @property
     def available(self) -> bool:
@@ -385,7 +390,7 @@ class Rtp2httpdUptimeSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "uptime")
-        self._attr_name = "运行时长"
+        self._attr_translation_key = "uptime"
 
     def _compute_native_value(self) -> str | None:
         return _fmt_uptime_short(self.coordinator.data.uptime_ms)
@@ -417,7 +422,7 @@ class Rtp2httpdMaxClientsSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "max_clients")
-        self._attr_name = "最大客户端数"
+        self._attr_translation_key = "max_clients"
 
     def _compute_native_value(self) -> int | None:
         return self.coordinator.data.max_clients
@@ -435,7 +440,7 @@ class Rtp2httpdWorkerCountSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "workers")
-        self._attr_name = "工作进程数"
+        self._attr_translation_key = "workers"
 
     def _compute_native_value(self) -> int:
         return len(self.coordinator.data.workers)
@@ -469,7 +474,7 @@ class Rtp2httpdClientsSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "clients")
-        self._attr_name = "在线客户端数"
+        self._attr_translation_key = "clients"
 
     def _compute_native_value(self) -> int:
         return self.coordinator.data.total_clients
@@ -488,7 +493,7 @@ class Rtp2httpdBandwidthSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "bandwidth")
-        self._attr_name = "当前总带宽"
+        self._attr_translation_key = "bandwidth"
 
     def _compute_native_value(self) -> float:
         # 字节/秒 → 兆比特/秒：×8 ÷ 1,000,000
@@ -515,7 +520,7 @@ class Rtp2httpdBytesSensor(_Rtp2httpdStatusEntity):
     ) -> None:
         super().__init__(coordinator, entry)
         self._attr_unique_id = _uid(entry.entry_id, "bytes")
-        self._attr_name = "累计流量"
+        self._attr_translation_key = "bytes"
 
     def _compute_native_value(self) -> float | None:
         total = self.coordinator.data.total_bytes
@@ -548,7 +553,8 @@ class Rtp2httpdClientSensor(_Rtp2httpdStatusEntity):
         self._client_key = ip
         super().__init__(coordinator, entry)
         self._attr_unique_id = _client_uid(entry.entry_id, ip)
-        self._attr_name = f"客户端 {ip}"
+        self._attr_translation_key = "client_ip"
+        self._attr_translation_placeholders = {"ip": ip}
 
     def _get_clients(self) -> list[ClientStatus]:
         return self.coordinator.get_clients_by_ip(self._client_key)
@@ -556,10 +562,14 @@ class Rtp2httpdClientSensor(_Rtp2httpdStatusEntity):
     def _compute_native_value(self) -> str:
         clients = self._get_clients()
         if not clients:
-            return "已断开"
+            return t(self.coordinator.hass, "已断开", "Disconnected")
         if len(clients) > 1:
-            return f"{len(clients)} 个流"
-        return clients[0].state_name
+            return (
+                f"{len(clients)} streams"
+                if not (lang_of(self.coordinator.hass).startswith("zh"))
+                else f"{len(clients)} 个流"
+            )
+        return clients[0].state_name_for(lang_of(self.coordinator.hass))
 
     @property
     def icon(self) -> str:
@@ -603,7 +613,7 @@ class Rtp2httpdClientSensor(_Rtp2httpdStatusEntity):
                     ATTR_CLIENT_ID: c.client_id,
                     ATTR_CLIENT_ADDR: c.addr,
                     ATTR_STATE_CODE: c.state,
-                    "state": c.state_name,
+                    "state": c.state_name_for(lang_of(self.coordinator.hass)),
                     ATTR_CHANNEL: _channel_label(index, c.service_url)[0],
                     ATTR_MULTICAST: stream_key(c.service_url),
                     ATTR_SERVICE_URL: c.service_url,
@@ -636,7 +646,8 @@ class Rtp2httpdClientChannelSensor(_Rtp2httpdStatusEntity):
         self._client_key = ip
         super().__init__(coordinator, entry)
         self._attr_unique_id = f"{_client_uid(entry.entry_id, ip)}_ch"
-        self._attr_name = f"客户端 {ip} 频道"
+        self._attr_translation_key = "client_channel"
+        self._attr_translation_placeholders = {"ip": ip}
 
     def _get_clients(self) -> list[ClientStatus]:
         return self.coordinator.get_clients_by_ip(self._client_key)
@@ -644,14 +655,18 @@ class Rtp2httpdClientChannelSensor(_Rtp2httpdStatusEntity):
     def _compute_native_value(self) -> str:
         clients = self._get_clients()
         if not clients:
-            return "已断开"
+            return t(self.coordinator.hass, "已断开", "Disconnected")
         index = _channel_index(self.coordinator.hass, self._entry)
         labels = list(dict.fromkeys(
             _channel_label(index, c.service_url)[0] for c in clients
         ))
         if len(labels) == 1:
             return labels[0]
-        return f"{len(clients)} 个流"
+        return (
+            f"{len(clients)} streams"
+            if not lang_of(self.coordinator.hass).startswith("zh")
+            else f"{len(clients)} 个流"
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

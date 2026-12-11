@@ -1,14 +1,17 @@
-"""配置流程：首次添加 + 选项编辑。
+"""配置流程：首次添加 + 选项编辑 + token 失效后的重新认证。
 
 流程设计：
 - step_user        -> 连接参数（名称/地址/端口/token）
 - step_channels    -> 频道多选（默认全选；仅当启用频道实体时有用）
 - options.init     -> 播放列表/状态地址、刷新周期、实体开关
 - options.select   -> 重新拉取频道列表并重选（保存后自动 reload 生效）
+- reauth_confirm   -> 轮询遇到 401/403 时更新 r2h-token（不必删掉集成重建）
 """
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -16,6 +19,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_TOKEN
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -40,6 +44,7 @@ from .const import (
 )
 from .coordinator import fetch_channels
 from .m3u import Channel, apply_token
+from .status import fetch_status
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +61,16 @@ def default_status_url(
 ) -> str:
     """rtp2httpd 状态 SSE 地址（status-page-path 默认 /status）。"""
     return apply_token(f"http://{host}:{port}/{STATUS_SSE_PATH}", token)
+
+
+def _swap_token(url: str, token: str | None) -> str:
+    """把 URL 里已有的 r2h-token 参数换成新值（token 为空则去掉该参数）。"""
+    if "r2h-token=" not in url:
+        return url
+    if token:
+        return re.sub(r"(r2h-token=)[^&]*", r"\g<1>" + token, url)
+    cleaned = re.sub(r"([?&])r2h-token=[^&]*&?", r"\1", url)
+    return cleaned.rstrip("?&")
 
 
 def _channel_options(channels: list[Channel]) -> dict[str, str]:
@@ -82,6 +97,7 @@ class Rtp2httpdConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._found: dict[str, Channel] = {}
         self._user_input: dict[str, Any] = {}
+        self._reauth_entry: ConfigEntry | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -156,6 +172,81 @@ class Rtp2httpdConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """注册选项编辑流程。"""
         return Rtp2httpdOptionsFlow(config_entry)
+
+    # ---- 重新认证（r2h-token 失效 / 服务端改了 token）----
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> FlowResult:
+        """轮询返回 401/403 时由协调器拉起，直接进确认页。"""
+        self._reauth_entry = self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """只让用户改 token：地址/端口沿用原配置，校验通过即写回并重载。"""
+        entry = self._reauth_entry
+        if entry is None:  # 理论上不会发生，兜底避免 NoneType
+            return self.async_abort(reason="reauth_failed")
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            token = user_input.get(CONF_TOKEN) or None
+            host = entry.data[CONF_HOST]
+            port = entry.data.get(CONF_PORT, DEFAULT_PORT)
+            status = await fetch_status(self.hass, host, port, token)
+            if status.online:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data={**entry.data, CONF_TOKEN: user_input.get(CONF_TOKEN, "")},
+                    options=self._options_with_new_token(entry, host, port, token),
+                    reason="reauth_successful",
+                )
+            errors["base"] = (
+                "invalid_token" if status.auth_failed else "cannot_connect"
+            )
+
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_TOKEN, default=entry.data.get(CONF_TOKEN, "")
+                ): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "host": str(entry.data.get(CONF_HOST, "")),
+                "port": str(entry.data.get(CONF_PORT, DEFAULT_PORT)),
+            },
+        )
+
+    @staticmethod
+    def _options_with_new_token(
+        entry: ConfigEntry, host: str, port: int, token: str | None
+    ) -> dict[str, Any]:
+        """换 token 时把选项里内嵌旧 token 的地址一并换掉。"""
+        options = dict(entry.options)
+        new_defaults = {
+            CONF_PLAYLIST_URL: default_playlist_url(host, port, token),
+            CONF_STATUS_URL: default_status_url(host, port, token),
+        }
+        for key in (
+            CONF_PLAYLIST_URL,
+            CONF_STATUS_URL,
+            CONF_CHANNEL_MAP_URL,
+        ):
+            current = (options.get(key) or "").strip()
+            if not current:
+                if key in new_defaults:
+                    options[key] = new_defaults[key]
+                continue
+            if "r2h-token=" in current:
+                options[key] = _swap_token(current, token)
+        return options
 
 
 class Rtp2httpdOptionsFlow(OptionsFlow):

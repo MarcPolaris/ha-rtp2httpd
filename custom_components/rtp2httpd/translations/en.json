@@ -1,0 +1,126 @@
+{
+  "config": {
+    "flow_title": "rtp2httpd",
+    "step": {
+      "user": {
+        "title": "rtp2httpd connection",
+        "description": "Enter the address of rtp2httpd running on your iStoreOS/OpenWrt side router (e.g. 192.168.2.2).",
+        "data": {
+          "name": "Instance name",
+          "host": "rtp2httpd host (IP or domain)",
+          "port": "Port",
+          "token": "r2h-token (if configured)"
+        }
+      },
+      "channels": {
+        "title": "Select channels",
+        "description": "{count} channels found. Tick the ones to import (all selected by default; media player / camera entities are off by default and can be enabled in the options).",
+        "data": {
+          "channels": "Channels"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate rtp2httpd",
+        "description": "rtp2httpd returned unauthorized (401/403), usually because r2h-token changed. Enter the new token; the address {host}:{port} stays the same.",
+        "data": {
+          "token": "r2h-token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach rtp2httpd — check host, port and network",
+      "invalid_token": "r2h-token invalid or unauthorized (HTTP 401/403)",
+      "no_channels": "No channels found — make sure rtp2httpd has an M3U configured"
+    },
+    "abort": {
+      "already_configured": "This rtp2httpd instance is already configured",
+      "reauth_successful": "Re-authentication successful",
+      "reauth_failed": "Re-authentication failed: the original config entry was not found"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "rtp2httpd options",
+        "description": "URLs are generated automatically; saving reloads the integration so the change takes effect. \"Channel name source\" points to an M3U that still contains the original rtp:// multicast addresses — the integration uses it to turn a playing multicast address into a channel name (read once at startup; save again to rebuild it). Tick \"Reselect channels\" to fetch the playlist again and adjust the channel range.",
+        "data": {
+          "playlist_url": "Playlist URL (default /playlist.m3u)",
+          "status_url": "Status URL (default /status/sse)",
+          "refresh_interval": "Playlist refresh interval (seconds)",
+          "status_interval": "Status poll interval (seconds)",
+          "create_media_players": "Create media player entities (one per channel)",
+          "create_cameras": "Create camera entities (watch live in the dashboard)",
+          "use_snapshot": "Use rtp2httpd snapshots for camera thumbnails (server-side ffmpeg required)",
+          "channel_map_url": "Channel name source (M3U with rtp:// multicast addresses; read once at startup, leave empty to show multicast addresses)",
+          "reselect_channels": "Reselect channels"
+        }
+      },
+      "select_channels": {
+        "title": "Reselect channels",
+        "description": "{count} channels found. Tick the ones to import.",
+        "data": {
+          "channels": "Channels"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach rtp2httpd — check the playlist URL",
+      "invalid_token": "r2h-token invalid or unauthorized (HTTP 401/403)"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "service": {
+        "name": "Service status"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "max_clients": {
+        "name": "Max clients"
+      },
+      "workers": {
+        "name": "Worker processes"
+      },
+      "clients": {
+        "name": "Online clients"
+      },
+      "bandwidth": {
+        "name": "Total bandwidth"
+      },
+      "bytes": {
+        "name": "Total traffic"
+      },
+      "client_ip": {
+        "name": "Client {ip}"
+      },
+      "client_channel": {
+        "name": "Client {ip} channel"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Service online"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "Reload configuration"
+      },
+      "restart_workers": {
+        "name": "Restart workers"
+      },
+      "clear_logs": {
+        "name": "Clear logs"
+      },
+      "disconnect_client": {
+        "name": "Disconnect {ip}"
+      }
+    },
+    "select": {
+      "log_level": {
+        "name": "Log level"
+      }
+    }
+  }
+}

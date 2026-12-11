@@ -3,60 +3,124 @@
     "flow_title": "rtp2httpd",
     "step": {
       "user": {
-        "title": "rtp2httpd 连接设置",
-        "description": "填写 iStoreOS/OpenWrt 旁路由上 rtp2httpd 的访问地址（如 192.168.2.2）。",
+        "title": "rtp2httpd connection",
+        "description": "Enter the address of rtp2httpd running on your iStoreOS/OpenWrt side router (e.g. 192.168.2.2).",
         "data": {
-          "name": "实例名称",
-          "host": "rtp2httpd 地址（IP 或域名）",
-          "port": "端口",
-          "token": "r2h-token（若已配置）"
+          "name": "Instance name",
+          "host": "rtp2httpd host (IP or domain)",
+          "port": "Port",
+          "token": "r2h-token (if configured)"
         }
       },
       "channels": {
-        "title": "选择频道",
-        "description": "共发现 {count} 个频道，勾选需要导入的频道（默认全选；媒体播放器/摄像头实体默认不创建，可在选项里开启）。",
+        "title": "Select channels",
+        "description": "{count} channels found. Tick the ones to import (all selected by default; media player / camera entities are off by default and can be enabled in the options).",
         "data": {
-          "channels": "频道"
+          "channels": "Channels"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate rtp2httpd",
+        "description": "rtp2httpd returned unauthorized (401/403), usually because r2h-token changed. Enter the new token; the address {host}:{port} stays the same.",
+        "data": {
+          "token": "r2h-token"
         }
       }
     },
     "error": {
-      "cannot_connect": "无法连接 rtp2httpd，请检查地址、端口与网络",
-      "invalid_token": "r2h-token 无效或未授权（HTTP 401/403）",
-      "no_channels": "未发现频道，请确认 rtp2httpd 已配置 M3U"
+      "cannot_connect": "Cannot reach rtp2httpd — check host, port and network",
+      "invalid_token": "r2h-token invalid or unauthorized (HTTP 401/403)",
+      "no_channels": "No channels found — make sure rtp2httpd has an M3U configured"
     },
     "abort": {
-      "already_configured": "该 rtp2httpd 实例已配置"
+      "already_configured": "This rtp2httpd instance is already configured",
+      "reauth_successful": "Re-authentication successful",
+      "reauth_failed": "Re-authentication failed: the original config entry was not found"
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "rtp2httpd 选项",
-        "description": "地址默认自动生成；改动后保存即自动重载生效。「频道名称来源」填一份含原始 rtp:// 组播地址的 M3U，集成用它把播放中的组播地址解析成频道名（只启动时读取一次，改完重新保存即可重建）。勾选「重新选择频道」可重拉列表并调整频道范围。",
+        "title": "rtp2httpd options",
+        "description": "URLs are generated automatically; saving reloads the integration so the change takes effect. \"Channel name source\" points to an M3U that still contains the original rtp:// multicast addresses — the integration uses it to turn a playing multicast address into a channel name (read once at startup; save again to rebuild it). Tick \"Reselect channels\" to fetch the playlist again and adjust the channel range.",
         "data": {
-          "playlist_url": "播放列表 URL（默认 /playlist.m3u）",
-          "status_url": "状态地址（默认 /status/sse）",
-          "refresh_interval": "频道列表刷新间隔（秒）",
-          "status_interval": "状态轮询间隔（秒）",
-          "create_media_players": "创建媒体播放器实体（每个频道一个）",
-          "create_cameras": "创建摄像头实体（面板内看直播）",
-          "use_snapshot": "摄像头缩略图使用 rtp2httpd 截图（需服务端 ffmpeg）",
-          "channel_map_url": "频道名称来源（原始 M3U 地址，含 rtp:// 组播地址；只启动时读取一次，留空则显示组播地址）",
-          "reselect_channels": "重新选择频道"
+          "playlist_url": "Playlist URL (default /playlist.m3u)",
+          "status_url": "Status URL (default /status/sse)",
+          "refresh_interval": "Playlist refresh interval (seconds)",
+          "status_interval": "Status poll interval (seconds)",
+          "create_media_players": "Create media player entities (one per channel)",
+          "create_cameras": "Create camera entities (watch live in the dashboard)",
+          "use_snapshot": "Use rtp2httpd snapshots for camera thumbnails (server-side ffmpeg required)",
+          "channel_map_url": "Channel name source (M3U with rtp:// multicast addresses; read once at startup, leave empty to show multicast addresses)",
+          "reselect_channels": "Reselect channels"
         }
       },
       "select_channels": {
-        "title": "重新选择频道",
-        "description": "共发现 {count} 个频道，勾选需要导入的频道。",
+        "title": "Reselect channels",
+        "description": "{count} channels found. Tick the ones to import.",
         "data": {
-          "channels": "频道"
+          "channels": "Channels"
         }
       }
     },
     "error": {
-      "cannot_connect": "无法连接 rtp2httpd，请检查播放列表 URL",
-      "invalid_token": "r2h-token 无效或未授权（HTTP 401/403）"
+      "cannot_connect": "Cannot reach rtp2httpd — check the playlist URL",
+      "invalid_token": "r2h-token invalid or unauthorized (HTTP 401/403)"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "service": {
+        "name": "Service status"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "max_clients": {
+        "name": "Max clients"
+      },
+      "workers": {
+        "name": "Worker processes"
+      },
+      "clients": {
+        "name": "Online clients"
+      },
+      "bandwidth": {
+        "name": "Total bandwidth"
+      },
+      "bytes": {
+        "name": "Total traffic"
+      },
+      "client_ip": {
+        "name": "Client {ip}"
+      },
+      "client_channel": {
+        "name": "Client {ip} channel"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Service online"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "Reload configuration"
+      },
+      "restart_workers": {
+        "name": "Restart workers"
+      },
+      "clear_logs": {
+        "name": "Clear logs"
+      },
+      "disconnect_client": {
+        "name": "Disconnect {ip}"
+      }
+    },
+    "select": {
+      "log_level": {
+        "name": "Log level"
+      }
     }
   }
 }
